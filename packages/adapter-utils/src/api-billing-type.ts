@@ -7,11 +7,16 @@ const API_KEY_NAMES: Readonly<Record<string, readonly string[]>> = {
   deepseek: ["DEEPSEEK_API_KEY"],
 };
 
+// Paid gateway providers configured with an inline provider config key rather
+// than an env credential. 9router/Employee was confirmed paid by CFO (AUT-1479).
+const METERED_GATEWAY_PROVIDERS = new Set(["9router"]);
+
 /** A model/provider name alone does not prove billing. Only a matching API
  * credential establishes API use; ambient auth files remain unclassified. */
 export function apiKeyBillingType(provider: string | null, env: Record<string, string | undefined>, runtime?: "codex"): AdapterBillingType {
   // Codex's credential alias is not accepted by other OpenAI clients.
   if (provider === "openai" && runtime === "codex" && env.CODEX_API_KEY?.trim()) return "metered_api";
+  if (provider && METERED_GATEWAY_PROVIDERS.has(provider)) return "metered_api";
   const keys = provider && Object.hasOwn(API_KEY_NAMES, provider) ? API_KEY_NAMES[provider] : undefined;
   return keys?.some(key => Boolean(env[key]?.trim())) ? "metered_api" : "unknown";
 }
