@@ -88,6 +88,23 @@ function resolveOpenCodeBiller(env: Record<string, string>, provider: string | n
   return provider === "openai" ? inferOpenAiCompatibleBiller(env, "openai") ?? "unknown" : provider ?? "unknown";
 }
 
+/** Custom providers injected by PAPERCLIP_OPENCODE_PROVIDERS carry their key
+ * inline, so apiKeyBillingType's env-key allowlist cannot see them. A
+ * configured 9router key is a paid gateway credential (AUT-1479). */
+function resolveOpenCodeBillingType(env: Record<string, string>, provider: string | null) {
+  if (provider === "9router") {
+    const raw = env.PAPERCLIP_OPENCODE_PROVIDERS ?? process.env.PAPERCLIP_OPENCODE_PROVIDERS;
+    if (raw) {
+      try {
+        const providers = JSON.parse(raw) as Record<string, { options?: { apiKey?: unknown } }>;
+        const key = providers?.["9router"]?.options?.apiKey;
+        if (typeof key === "string" && key.trim().length > 0) return "metered_api" as const;
+      } catch { /* fall back to standard key classification */ }
+    }
+  }
+  return apiKeyBillingType(provider, env);
+}
+
 const REMOTE_OPENCODE_MODELS_PROBE_DEFAULT_TIMEOUT_SEC = 20;
 const REMOTE_OPENCODE_MODELS_PROBE_SANDBOX_TIMEOUT_SEC = 120;
 
@@ -668,7 +685,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         const provider = parseModelProvider(model || null);
         return { usage: parsed.usageReported ? parsed.usage : undefined, costUsd: parsed.costUsd,
           costStatus: parsed.usageComplete || parsed.costUsd != null ? undefined : "unpriced",
-          usageBasis: "per_run", provider, biller: resolveOpenCodeBiller(accountingEnv, provider), billingType: apiKeyBillingType(provider, accountingEnv), model, complete: false };
+          usageBasis: "per_run", provider, biller: resolveOpenCodeBiller(accountingEnv, provider), billingType: resolveOpenCodeBillingType(accountingEnv, provider), model, complete: false };
       });
       const proc = await runAdapterExecutionTargetProcess(runId, runtimeExecutionTarget, command, args, {
         onProcessStopped: providerStop.beginInvocation(),
@@ -725,7 +742,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           provider: parseModelProvider(model || null),
           biller: resolveOpenCodeBiller(accountingEnv, parseModelProvider(model || null)),
           model,
-          billingType: apiKeyBillingType(parseModelProvider(model || null), accountingEnv),
+          billingType: resolveOpenCodeBillingType(accountingEnv, parseModelProvider(model || null)),
           costUsd: attempt.parsed.costUsd,
           costStatus: attempt.parsed.usageComplete || attempt.parsed.costUsd != null ? undefined : "unpriced",
           // A provider or output-observation timeout can arrive before the
@@ -784,7 +801,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         provider: parseModelProvider(modelId),
         biller: resolveOpenCodeBiller(accountingEnv, parseModelProvider(modelId)),
         model: modelId,
-        billingType: apiKeyBillingType(parseModelProvider(modelId), accountingEnv),
+        billingType: resolveOpenCodeBillingType(accountingEnv, parseModelProvider(modelId)),
         costUsd: attempt.parsed.costUsd,
         costStatus: attempt.parsed.usageComplete || attempt.parsed.costUsd != null ? undefined : "unpriced",
         resultJson: {

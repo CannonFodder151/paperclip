@@ -8,6 +8,9 @@ describe("verified API billing", () => {
   ])("classifies %s with its matching credential", (provider, key) => {
     expect(apiKeyBillingType(provider, { [key]: "fixture-key" })).toBe("metered_api");
   });
+  it("classifies the paid 9router gateway as metered_api", () => {
+    expect(apiKeyBillingType("9router", {})).toBe("metered_api");
+  });
   it("recognizes Codex's key alias only for the Codex runtime", () => {
     const env = { CODEX_API_KEY: "fixture" };
     expect(apiKeyBillingType("openai", env, "codex")).toBe("metered_api");
