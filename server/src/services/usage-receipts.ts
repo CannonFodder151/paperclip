@@ -252,7 +252,7 @@ function lateUsageGrowth(previous: Record<string, unknown>, late: UsageReceiptEn
   event: typeof costEvents.$inferSelect, newer: boolean, reconciled?: UsageReceiptEnvelope["receipt"]) {
   // A non-terminal report is never rate-card priced when it arrives, but its run
   // totals are all this growth posts. Price them now, or the tokens stay free.
-  const receipt = priceAnthropicReceipt(priceCodexReceipt({ ...late.receipt, complete: true } as AdapterUsageCheckpoint)) as UsageReceiptEnvelope["receipt"];
+  const receipt = priceNineRouterReceipt(priceAnthropicReceipt(priceCodexReceipt({ ...late.receipt, complete: true } as AdapterUsageCheckpoint))) as UsageReceiptEnvelope["receipt"];
   const accepted = (key: string) => typeof previous[key] === "number" ? previous[key] as number : 0;
   const billingType = receipt.billingType === "api" ? "metered_api"
     : receipt.billingType === "subscription" ? "subscription_included" : receipt.billingType ?? "unknown";
